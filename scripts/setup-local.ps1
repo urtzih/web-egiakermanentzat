@@ -43,10 +43,11 @@ try {
         docker compose --profile tools run --rm wpcli core install `
             --url=$siteUrl `
             --title='Egia Kermanentzat' `
-            --admin_user=$settings['WP_ADMIN_USER'] `
-            --admin_password=$settings['WP_ADMIN_PASSWORD'] `
-            --admin_email=$settings['WP_ADMIN_EMAIL'] `
+            --admin_user=$($settings['WP_ADMIN_USER']) `
+            --admin_password=$($settings['WP_ADMIN_PASSWORD']) `
+            --admin_email=$($settings['WP_ADMIN_EMAIL']) `
             --skip-email
+        if ($LASTEXITCODE -ne 0) { throw 'WordPress core install failed.' }
     }
 
     docker compose --profile tools run --rm wpcli theme activate kermanentzat-prototype
@@ -56,7 +57,8 @@ try {
     docker compose --profile tools run --rm wpcli rewrite flush --hard
 
     Write-Host ''
-    Write-Host "Euskera (idioma predeterminado): $siteUrl/"
+    Write-Host "Entrada: $siteUrl/"
+    Write-Host "Euskera: $siteUrl/eu/"
     Write-Host "Castellano: $siteUrl/es/"
     Write-Host "Administración: $siteUrl/wp-admin/"
     Write-Host 'Las credenciales locales están en .env, que Git ignora.'

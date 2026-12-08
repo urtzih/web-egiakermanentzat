@@ -1,10 +1,18 @@
 <?php
 defined('ABSPATH') || exit;
 $language = kermanentzat_language();
+$other = $language === 'es' ? 'eu' : 'es';
 ?>
 </main>
 <footer class="site-footer">
-    <div class="site-footer__brand"><span>EGIA</span> <strong>KERMANENTZAT</strong></div>
+    <div class="site-footer__top">
+        <div class="site-footer__brand">Egia <strong>Kermanentzat</strong> Elkartea</div>
+        <a class="site-footer__language" href="<?php echo esc_url(kermanentzat_language_switch_url($other)); ?>"
+            lang="<?php echo esc_attr($other); ?>" hreflang="<?php echo esc_attr($other); ?>">
+            <?php echo $other === 'eu' ? 'Ikusi euskaraz' : 'Ver en castellano'; ?>
+            <span aria-hidden="true">&rarr;</span>
+        </a>
+    </div>
     <div class="site-footer__meta">
         <span>NIF G93797744</span>
         <a href="mailto:justiziakermanentzat@gmail.com">justiziakermanentzat@gmail.com</a>

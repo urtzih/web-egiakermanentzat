@@ -101,12 +101,23 @@ function Test-StagingPublicFrontend {
     )
 
     $headers = @{}
-    $routes = @('/', '/es/')
+    $routes = @('/', '/eu/', '/es/')
     if ($Mode -eq 'full') {
-        $routes += @('/kasuaren-laburpena/', '/es/resumen-del-caso/', '/berriak/', '/es/actualidad/')
+        $routes += @(
+            '/kasuaren-laburpena/', '/es/resumen-del-caso/', '/berriak/', '/es/actualidad/',
+            '/nor-gara/', '/es/quienes-somos/', '/gertaerak/', '/es/hechos/',
+            '/prozesu-judiziala/', '/es/proceso-judicial/', '/udal-gobernua/', '/es/gobierno-municipal/',
+            '/gizartea/', '/es/sociedad/', '/hemeroteka/', '/es/hemeroteca/'
+        )
     }
 
-    $caseResponse = $null
+    $caseMediaRoutes = @{
+        '/gertaerak/' = 'eu'
+        '/prozesu-judiziala/' = 'eu'
+        '/es/hechos/' = 'es'
+        '/es/proceso-judicial/' = 'es'
+    }
+    $caseMediaHtml = @{ eu = @(); es = @() }
     foreach ($route in $routes) {
         $uri = $config.STAGING_URL.TrimEnd('/') + $route
         try {
@@ -120,23 +131,29 @@ function Test-StagingPublicFrontend {
         if ($response.Headers['Set-Cookie']) {
             throw "El frontal público de staging envía Set-Cookie a una visita anónima en $route."
         }
-        if ($route -eq '/kasuaren-laburpena/') {
-            $caseResponse = $response
+        if ($caseMediaRoutes.ContainsKey($route)) {
+            $caseMediaHtml[$caseMediaRoutes[$route]] += $response.Content
         }
     }
 
     if ($Mode -eq 'full') {
-        $videoMatches = [regex]::Matches($caseResponse.Content, '<source\b[^>]*\bsrc="([^"]+\.mp4)"')
-        $videoUrls = @($videoMatches | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-        if ($videoUrls.Count -ne 8) {
-            throw "El resumen del caso contiene $($videoUrls.Count) vídeos; se esperaban 8."
+        $videoUrls = @{}
+        foreach ($language in @('eu', 'es')) {
+            $videoMatches = [regex]::Matches(($caseMediaHtml[$language] -join ''), '<source\b[^>]*\bsrc="([^"]+\.mp4)"')
+            $videoUrls[$language] = @($videoMatches | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+            if ($videoUrls[$language].Count -ne 8) {
+                throw "Las páginas temáticas de $language contienen $($videoUrls[$language].Count) vídeos; se esperaban 8."
+            }
+        }
+        if (Compare-Object $videoUrls.eu $videoUrls.es) {
+            throw 'Las páginas temáticas de euskera y castellano sirven vídeos distintos.'
         }
 
         Add-Type -AssemblyName System.Net.Http
         $mediaClient = [System.Net.Http.HttpClient]::new()
         $mediaClient.Timeout = [TimeSpan]::FromSeconds(30)
         try {
-            foreach ($videoUrl in $videoUrls) {
+            foreach ($videoUrl in $videoUrls.eu) {
                 $mediaUri = [Uri]::new([Uri]$config.STAGING_URL, $videoUrl)
                 $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, $mediaUri)
                 $request.Headers.Range = [System.Net.Http.Headers.RangeHeaderValue]::new(0, 1023)
@@ -259,9 +276,9 @@ wait_for_wordpress() {
 verify_staging_frontend() {
   mode="${1:-full}"
   sender_enabled=$(wpcli eval 'echo \Kermanentzat\Editorial\subscription_is_configured() ? "yes" : "no";')
-  routes='/ /es/'
+  routes='/ /eu/ /es/'
   if [ "$mode" = 'full' ]; then
-    routes="$routes /kasuaren-laburpena/ /es/resumen-del-caso/ /berriak/ /es/actualidad/ /kronologia/ /es/cronologia/ /hemeroteka/ /es/hemeroteca/"
+    routes="$routes /kasuaren-laburpena/ /es/resumen-del-caso/ /berriak/ /es/actualidad/ /kronologia/ /es/cronologia/ /nor-gara/ /es/quienes-somos/ /gertaerak/ /es/hechos/ /prozesu-judiziala/ /es/proceso-judicial/ /udal-gobernua/ /es/gobierno-municipal/ /gizartea/ /es/sociedad/ /hemeroteka/ /es/hemeroteca/"
   fi
   for route in $routes; do
     headers=$(mktemp)

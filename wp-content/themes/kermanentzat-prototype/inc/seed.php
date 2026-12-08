@@ -74,7 +74,7 @@ $homeEs = <<<HTML
     <p class="hero-kicker">Memoria · verdad · justicia</p>
     <h1 class="hero-title" id="memory-title-es">Kerman</h1>
     <p class="hero-statement">Una vida interrumpida. Una familia y una comunidad rotas.</p>
-    <div class="hero-actions"><a class="button button--primary" href="/es/resumen-del-caso/">Conocer el resumen</a><a class="button" href="/es/ayuda-y-donaciones/">Ayudar y apoyar</a></div>
+    <div class="hero-actions"><a class="button button--primary" href="/es/resumen-del-caso/">Resumen del caso</a><a class="button" href="/es/ayuda-y-donaciones/">Ayudar y apoyar</a></div>
   </div>
 </section>
 <section class="content-band content-band--dark"><div class="content-wrap campaign-grid">
@@ -98,7 +98,7 @@ $homeEu = <<<HTML
     <p class="hero-kicker">Memoria · egia · justizia</p>
     <h1 class="hero-title" id="memory-title-eu">Kerman</h1>
     <p class="hero-statement">Bizi bat etenda. Familia bat eta lagunarte bat apurtuta.</p>
-    <div class="hero-actions"><a class="button button--primary" href="/kasuaren-laburpena/">Laburpena ezagutu</a><a class="button" href="/lagundu-eta-ekarpenak/">Lagundu</a></div>
+    <div class="hero-actions"><a class="button button--primary" href="/kasuaren-laburpena/">Kasuaren laburpena</a><a class="button" href="/lagundu-eta-ekarpenak/">Lagundu</a></div>
   </div>
 </section>
 <section class="content-band content-band--dark"><div class="content-wrap campaign-grid">
@@ -240,6 +240,8 @@ kermanentzat_seed_page('Kontaktua', 'kontaktua', $contactEu);
 kermanentzat_seed_page('Lege-oharra', 'lege-oharra', $legalPages['eu']['legal']);
 $privacyEu = kermanentzat_seed_page('Pribatutasun-politika', 'pribatutasun-politika', $legalPages['eu']['privacy']);
 kermanentzat_seed_page('Cookie-politika', 'cookie-politika', $legalPages['eu']['cookies']);
+
+require get_theme_file_path('inc/seed-odt-pages.php');
 
 update_option('blogname', 'Egia Kermanentzat Elkartea');
 update_option('blogdescription', 'Memoria, egia eta justizia');

@@ -1,7 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 docker compose --profile tools run --rm --interactive=false --no-deps -T wpcli kermanentzat editorial verify
-for route in / /es/ /berriak/ /es/actualidad/ /kasuaren-laburpena/ /es/resumen-del-caso/; do
+routes=(
+  / /eu/ /es/ /berriak/ /es/actualidad/ /kasuaren-laburpena/ /es/resumen-del-caso/
+  /nor-gara/ /es/quienes-somos/ /gertaerak/ /es/hechos/
+  /prozesu-judiziala/ /es/proceso-judicial/ /udal-gobernua/ /es/gobierno-municipal/
+  /gizartea/ /es/sociedad/
+)
+for route in "${routes[@]}"; do
   headers=$(mktemp)
   body=$(mktemp)
   curl -fsS -D "$headers" -o "$body" "https://egiakermanentzat.staging.saretu.es$route"
