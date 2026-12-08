@@ -4,7 +4,7 @@ Instalación verificada el 14-11-2026. SSH: `saretu-ovh`, IP `15.235.249.243`.
 
 | Proyecto | URL | Instalación | Servicios operativos |
 |---|---|---|---|
-| `egia-staging` | https://egiakermanentzat.staging.saretu.es | `/srv/projects/web-egiakermanentzat/staging` | MariaDB, WordPress, cron |
+| `egia-staging` | https://egia-staging.saretu.es | `/srv/projects/web-egiakermanentzat/staging` | MariaDB, WordPress, cron |
 | `ikasten` | https://ikasten.saretu.es | `/srv/projects/ikasten/production` | PostgreSQL, aplicación |
 
 ## Apagar, encender y consultar recursos

@@ -1,6 +1,6 @@
 # Staging en OVH
 
-URL: https://egiakermanentzat.staging.saretu.es/. Frontal público sin Basic Auth;
+URL: https://egia-staging.saretu.es/. Frontal público sin Basic Auth;
 WordPress conserva sus cuentas. Entorno staging con noindex también en archivos
 estáticos. Sender, suscripción pública y Analytics están desactivados.
 

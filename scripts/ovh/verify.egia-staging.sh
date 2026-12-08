@@ -10,7 +10,7 @@ routes=(
 for route in "${routes[@]}"; do
   headers=$(mktemp)
   body=$(mktemp)
-  curl -fsS -D "$headers" -o "$body" "https://egiakermanentzat.staging.saretu.es$route"
+  curl -fsS -D "$headers" -o "$body" "https://egia-staging.saretu.es$route"
   grep -qi '^X-Robots-Tag:.*noindex' "$headers"
   if grep -qi '^Set-Cookie:' "$headers" || grep -Eq 'https://(cdn|stats)\.sender\.net' "$body"; then
     echo "Cookie anónima o Sender en $route" >&2; exit 1
