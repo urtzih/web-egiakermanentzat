@@ -105,10 +105,10 @@ function Test-StagingPublicFrontend {
     $headers = @{ Authorization = 'Basic ' + $token }
     $routes = @('/', '/es/')
     if ($Mode -eq 'full') {
-        $routes += @('/kasuaren-laburpena/', '/es/resumen-del-caso/', '/berriak/', '/es/actualidad/', '/harpidetza/', '/es/suscripcion/')
+        $routes += @('/kasuaren-laburpena/', '/es/resumen-del-caso/', '/gertaerak/', '/prozesu-judiziala/', '/es/hechos/', '/es/proceso-judicial/', '/berriak/', '/es/actualidad/', '/harpidetza/', '/es/suscripcion/')
     }
 
-    $caseResponse = $null
+    $caseMediaHtml = @()
     foreach ($route in $routes) {
         $uri = $config.STAGING_URL.TrimEnd('/') + $route
         try {
@@ -122,16 +122,16 @@ function Test-StagingPublicFrontend {
         if ($response.Headers['Set-Cookie']) {
             throw "El frontal protegido de staging envía Set-Cookie a una visita anónima en $route."
         }
-        if ($route -eq '/kasuaren-laburpena/') {
-            $caseResponse = $response
+        if ($route -in @('/gertaerak/', '/prozesu-judiziala/')) {
+            $caseMediaHtml += $response.Content
         }
     }
 
     if ($Mode -eq 'full') {
-        $videoMatches = [regex]::Matches($caseResponse.Content, '<source\b[^>]*\bsrc="([^"]+\.mp4)"')
+        $videoMatches = [regex]::Matches(($caseMediaHtml -join ''), '<source\b[^>]*\bsrc="([^"]+\.mp4)"')
         $videoUrls = @($videoMatches | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
         if ($videoUrls.Count -ne 8) {
-            throw "El resumen del caso contiene $($videoUrls.Count) vídeos; se esperaban 8."
+            throw "Las páginas temáticas del caso contienen $($videoUrls.Count) vídeos; se esperaban 8."
         }
 
         Add-Type -AssemblyName System.Net.Http
@@ -250,7 +250,7 @@ verify_staging_frontend() {
   sender_enabled=$(wpcli eval 'echo \Kermanentzat\Editorial\subscription_is_configured() ? "yes" : "no";')
   routes='/ /es/'
   if [ "$mode" = 'full' ]; then
-    routes="$routes /kasuaren-laburpena/ /es/resumen-del-caso/ /berriak/ /es/actualidad/ /kronologia/ /es/cronologia/ /hemeroteka/ /es/hemeroteca/ /harpidetza/ /es/suscripcion/"
+    routes="$routes /kasuaren-laburpena/ /es/resumen-del-caso/ /gertaerak/ /prozesu-judiziala/ /es/hechos/ /es/proceso-judicial/ /berriak/ /es/actualidad/ /kronologia/ /es/cronologia/ /hemeroteka/ /es/hemeroteca/ /harpidetza/ /es/suscripcion/"
   fi
   for route in $routes; do
     headers=$(mktemp)
