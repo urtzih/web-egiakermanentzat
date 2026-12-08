@@ -7,7 +7,7 @@ Versión final local del MVP bilingüe de Egia Kermanentzat Elkartea. Utiliza Wo
 1. Abrir Docker Desktop.
 2. Ejecutar `docker compose up -d`.
 3. Ejecutar `powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1` la primera vez o para sincronizar el contenido del MVP.
-4. Abrir `http://localhost:8082/` para euskera o `http://localhost:8082/es/` para castellano.
+4. Abrir `http://localhost:8082/` para elegir idioma. Las portadas están en `/eu/` y `/es/`.
 
 El panel queda en `http://localhost:8082/wp-admin/`. Las credenciales de desarrollo están en `.env`, archivo ignorado por Git. Para detener el entorno: `docker compose down`. No usar `docker compose down -v` salvo que se quiera borrar deliberadamente la base de datos local.
 
@@ -34,7 +34,7 @@ El procedimiento de SEO, rendimiento, accesibilidad y auditoría está en
 
 ## Entorno y publicación
 
-- La raíz representa `egiakermanentzat.eus` en euskera; el castellano vive bajo `/es/`.
+- La raíz es la entrada bilingüe. Las portadas en euskera y castellano están en `/eu/` y `/es/` respectivamente.
 - El entorno local lleva `X-Robots-Tag: noindex`, bloquea correo e integraciones y solo escucha en `127.0.0.1`.
 - En `production` se desactivan únicamente los bloqueos de indexación, correo e integraciones; las cabeceras de seguridad del frontal se mantienen.
 - La transferencia publica únicamente titular, IBAN, BIC y concepto; el certificado bancario no forma parte del sitio.

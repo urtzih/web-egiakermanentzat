@@ -3,6 +3,7 @@
 defined('ABSPATH') || exit;
 
 require_once get_theme_file_path('inc/privacy.php');
+require_once get_theme_file_path('inc/case-reading.php');
 
 function kermanentzat_setup(): void
 {
@@ -24,7 +25,7 @@ add_action('after_setup_theme', static function (): void {
 }, 20);
 
 add_action('wp_head', static function (): void {
-    echo '<link rel="icon" href="' . esc_url(get_theme_file_uri('assets/images/favicon.svg')) . '" type="image/svg+xml">';
+    echo '<link rel="icon" href="' . esc_url(get_theme_file_uri('assets/images/favicon-egia.png') . '?v=3') . '" type="image/png" sizes="64x64">';
 }, 2);
 
 function kermanentzat_assets(): void
@@ -54,11 +55,110 @@ function kermanentzat_language(): string
     return $path === 'es' || str_starts_with($path, 'es/') ? 'es' : 'eu';
 }
 
+function kermanentzat_is_language_entry(): bool
+{
+    return is_front_page() && wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) === '/';
+}
+
+add_filter('request', static function (array $vars): array {
+    $path = wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    $front = (int) get_option('page_on_front');
+    if ($front && in_array($path, ['/eu', '/eu/'], true)) {
+        unset($vars['pagename'], $vars['name'], $vars['error']);
+        $vars['page_id'] = $front;
+    }
+    return $vars;
+});
+
+add_filter('redirect_canonical', static function ($redirect) {
+    $path = wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    if ($path === '/eu/') {
+        return false;
+    }
+    return $path === '/eu' ? home_url('/eu/') : $redirect;
+});
+
+function kermanentzat_case_legacy_anchors(string $content): string
+{
+    return str_replace(
+        [
+            '<h2 class="section-heading">Advertencias y respuesta institucional',
+            '<h2 class="section-heading">Aurreko ohartarazpenak eta erakundeen erantzuna',
+            '<p>La familia recurrió esa decisión',
+            '<p>Familiak erabaki haren aurka jo zuen',
+            '<p>Familiak Probintzia Auzitegiaren erabakiaren aurkako errekurtsoa',
+        ],
+        [
+            '<h2 class="section-heading" id="respuesta-institucional">Advertencias y respuesta institucional',
+            '<h2 class="section-heading" id="respuesta-institucional">Aurreko ohartarazpenak eta erakundeen erantzuna',
+            '<p id="tribunal-supremo">La familia recurrió esa decisión',
+            '<p id="tribunal-supremo">Familiak erabaki haren aurka jo zuen',
+            '<p id="tribunal-supremo">Familiak Probintzia Auzitegiaren erabakiaren aurkako errekurtsoa',
+        ],
+        $content
+    );
+}
+
+add_filter('the_content', static function (string $content): string {
+    if (!is_main_query() || !in_the_loop()) {
+        return $content;
+    }
+    if (kermanentzat_page_key() === 'case') {
+        return kermanentzat_case_legacy_anchors($content);
+    }
+    if (!kermanentzat_is_home()) {
+        return $content;
+    }
+    return str_replace(
+        [
+            '>Laburpena ezagutu</a>',
+            '>Conocer el resumen</a>',
+            '/assets/images/kerman-portrait-clean.png',
+            '/assets/images/kerman-portrait-clean.webp',
+        ],
+        [
+            '>Kasuaren laburpena</a>',
+            '>Resumen del caso</a>',
+            '/assets/images/kerman-portrait-transparent.png',
+            '/assets/images/kerman-portrait-transparent.webp',
+        ],
+        $content
+    );
+});
+
+add_filter('the_content', static function (string $content): string {
+    if (!is_main_query() || !in_the_loop() || !is_page()) {
+        return $content;
+    }
+    $words = [
+        'association' => ['eu' => 'ELKARTEA', 'es' => 'ASOCIACIÓN'],
+        'facts' => ['eu' => 'GERTAERAK', 'es' => 'LOS HECHOS'],
+        'judicial' => ['eu' => 'JUSTIZIA', 'es' => 'JUSTICIA'],
+        'municipal' => ['eu' => 'UDALA', 'es' => 'AYUNTAMIENTO'],
+        'society' => ['eu' => 'GIZARTEA', 'es' => 'SOCIEDAD'],
+    ];
+    $word = $words[kermanentzat_page_key()][kermanentzat_language()] ?? '';
+    if ($word === '') {
+        return $content;
+    }
+    return str_replace(
+        '<header class="page-hero content-band content-band--light">',
+        '<header class="page-hero page-hero--topic content-band content-band--light">'
+            . '<span class="page-hero__wordmark" aria-hidden="true">' . esc_html($word) . '</span>',
+        $content
+    );
+}, 20);
+
 function kermanentzat_page_map(): array
 {
     return [
         'es' => [
             'home' => '/es/',
+            'facts' => '/es/hechos/',
+            'judicial' => '/es/proceso-judicial/',
+            'association' => '/es/quienes-somos/',
+            'municipal' => '/es/gobierno-municipal/',
+            'society' => '/es/sociedad/',
             'case' => '/es/resumen-del-caso/',
             'updates' => '/es/actualidad/',
             'timeline' => '/es/cronologia/',
@@ -71,7 +171,12 @@ function kermanentzat_page_map(): array
             'cookies' => '/es/politica-de-cookies/',
         ],
         'eu' => [
-            'home' => '/',
+            'home' => '/eu/',
+            'facts' => '/gertaerak/',
+            'judicial' => '/prozesu-judiziala/',
+            'association' => '/nor-gara/',
+            'municipal' => '/udal-gobernua/',
+            'society' => '/gizartea/',
             'case' => '/kasuaren-laburpena/',
             'updates' => '/berriak/',
             'timeline' => '/kronologia/',
@@ -204,6 +309,11 @@ function kermanentzat_page_key(): string
         'aviso-legal', 'lege-oharra' => 'legal',
         'politica-de-privacidad', 'pribatutasun-politika' => 'privacy',
         'politica-de-cookies', 'cookie-politika' => 'cookies',
+        'quienes-somos', 'nor-gara' => 'association',
+        'gobierno-municipal', 'udal-gobernua' => 'municipal',
+        'sociedad', 'gizartea' => 'society',
+        'hechos', 'gertaerak' => 'facts',
+        'proceso-judicial', 'prozesu-judiziala' => 'judicial',
         default => 'home',
     };
 }
@@ -219,6 +329,12 @@ function kermanentzat_current_url(): string
 function kermanentzat_meta_for_current_page(): array
 {
     $language = kermanentzat_language();
+    if (kermanentzat_is_language_entry()) {
+        return [
+            'title' => 'Egia Kermanentzat Elkartea',
+            'description' => 'Aukeratu hizkuntza · Elige el idioma. Euskara / Castellano.',
+        ];
+    }
     if (is_singular('kerman_update')) {
         $post = get_queried_object();
         if ($post instanceof WP_Post) {
@@ -232,6 +348,10 @@ function kermanentzat_meta_for_current_page(): array
         }
     }
     $key = kermanentzat_page_key();
+    if (in_array($key, ['association', 'municipal', 'society', 'facts', 'judicial'], true)) {
+        $page = get_queried_object();
+        return ['title' => get_the_title($page), 'description' => get_the_excerpt($page)];
+    }
     $meta = kermanentzat_page_meta();
     return $meta[$language][$key] ?? $meta[$language]['home'];
 }
@@ -263,6 +383,16 @@ function kermanentzat_portrait_image_url(): string
 
 function kermanentzat_social_image(): array
 {
+    if (kermanentzat_is_language_entry()) {
+        return [
+            'url' => get_theme_file_uri('assets/images/social-card-language.jpg'),
+            'type' => 'image/jpeg',
+            'width' => 1200,
+            'height' => 630,
+            'alt' => 'Egia Kermanentzat Elkartea · Euskara / Castellano',
+        ];
+    }
+
     $language = kermanentzat_language();
 
     if (is_singular('kerman_update') && has_post_thumbnail()) {
@@ -307,7 +437,7 @@ function kermanentzat_twitter_image(): array
     if (is_singular('kerman_update') && has_post_thumbnail()) {
         return kermanentzat_social_image();
     }
-    if (!kermanentzat_is_home()) {
+    if (kermanentzat_is_language_entry() || !kermanentzat_is_home()) {
         return kermanentzat_social_image();
     }
 
@@ -330,13 +460,23 @@ function kermanentzat_social_image_url(): string
 
 function kermanentzat_preload_image_url(): string
 {
-    return get_theme_file_uri('assets/images/kerman-portrait-clean.webp');
+    return get_theme_file_uri(kermanentzat_is_home()
+        ? 'assets/images/kerman-portrait-transparent.webp'
+        : 'assets/images/kerman-portrait-clean.webp');
 }
 
 function kermanentzat_url(string $language, string $key): string
 {
     $map = kermanentzat_page_map();
     return home_url($map[$language][$key] ?? $map[$language]['home']);
+}
+
+function kermanentzat_language_switch_url(string $language): string
+{
+    $editorialSwitch = function_exists('Kermanentzat\\Editorial\\editorial_language_switch_url')
+        ? Kermanentzat\Editorial\editorial_language_switch_url()
+        : '';
+    return $editorialSwitch ?: kermanentzat_url($language, kermanentzat_page_key());
 }
 
 function kermanentzat_public_origin(): string
@@ -349,6 +489,12 @@ function kermanentzat_sitemap_routes(): array
     $routes = [
         'eu' => [
             '/',
+            '/eu/',
+            '/gertaerak/',
+            '/prozesu-judiziala/',
+            '/nor-gara/',
+            '/udal-gobernua/',
+            '/gizartea/',
             '/kasuaren-laburpena/',
             '/berriak/',
             '/kronologia/',
@@ -361,6 +507,11 @@ function kermanentzat_sitemap_routes(): array
         ],
         'es' => [
             '/es/',
+            '/es/hechos/',
+            '/es/proceso-judicial/',
+            '/es/quienes-somos/',
+            '/es/gobierno-municipal/',
+            '/es/sociedad/',
             '/es/resumen-del-caso/',
             '/es/actualidad/',
             '/es/cronologia/',
@@ -387,7 +538,7 @@ function kermanentzat_sitemap_entries(string $language): array
     $entries = [];
 
     foreach ($routes as $path) {
-        $page = $path === '/'
+        $page = in_array($path, ['/', '/eu/'], true)
             ? get_post((int) get_option('page_on_front'))
             : get_page_by_path(trim($path, '/'));
         if (!$page instanceof WP_Post || $page->post_status !== 'publish') {
@@ -463,7 +614,7 @@ add_filter('robots_txt', static function (string $output): string {
 
 function kermanentzat_is_home(): bool
 {
-    return is_front_page() || is_page('es');
+    return (is_front_page() && !kermanentzat_is_language_entry()) || is_page('es');
 }
 
 add_action('template_redirect', static function (): void {
@@ -505,7 +656,6 @@ add_action('template_redirect', static function (): void {
 
     $path = '/' . trim((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') . '/';
     $legacyEuRoutes = [
-        '/eu/' => '/',
         '/eu/kasuaren-laburpena/' => '/kasuaren-laburpena/',
         '/eu/lagundu-eta-ekarpenak/' => '/lagundu-eta-ekarpenak/',
         '/eu/kontaktua/' => '/kontaktua/',
@@ -536,9 +686,8 @@ add_action('wp_head', static function (): void {
     } else {
         printf('<link rel="alternate" hreflang="eu" href="%s">', esc_url(kermanentzat_url('eu', $key)));
         printf('<link rel="alternate" hreflang="es" href="%s">', esc_url(kermanentzat_url('es', $key)));
-        printf('<link rel="alternate" hreflang="x-default" href="%s">', esc_url(kermanentzat_url('eu', $key)));
+        printf('<link rel="alternate" hreflang="x-default" href="%s">', esc_url($key === 'home' ? home_url('/') : kermanentzat_url('eu', $key)));
     }
-    printf('<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>', esc_url(get_theme_file_uri('assets/fonts/anton-latin.woff2')));
     printf('<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>', esc_url(get_theme_file_uri('assets/fonts/public-sans-latin.woff2')));
 
     if (kermanentzat_is_home() || $key === 'case') {
@@ -564,11 +713,11 @@ add_action('wp_head', static function (): void {
     $title = $meta['title'];
     $description = $meta['description'];
     printf('<meta name="description" content="%s">', esc_attr($description));
-    echo '<meta name="theme-color" content="#090909">';
+    echo '<meta name="theme-color" content="#f8f3ec">';
     printf('<link rel="canonical" href="%s">', esc_url($current_url));
     printf('<meta property="og:locale" content="%s">', esc_attr($language === 'es' ? 'es_ES' : 'eu_ES'));
     printf('<meta property="og:site_name" content="%s">', esc_attr($site_name));
-    printf('<meta property="og:type" content="%s">', esc_attr(kermanentzat_is_home() ? 'website' : 'article'));
+    printf('<meta property="og:type" content="%s">', esc_attr(kermanentzat_is_home() || kermanentzat_is_language_entry() ? 'website' : 'article'));
     printf('<meta property="og:title" content="%s">', esc_attr($title));
     printf('<meta property="og:description" content="%s">', esc_attr($description));
     printf('<meta property="og:url" content="%s">', esc_url($current_url));
@@ -644,7 +793,7 @@ add_action('wp_head', static function (): void {
 add_filter('document_title_parts', static function (array $parts): array {
     $meta = kermanentzat_meta_for_current_page();
     $parts['title'] = $meta['title'];
-    $parts['site'] = 'Egia Kermanentzat Elkartea';
+    $parts['site'] = kermanentzat_is_language_entry() ? '' : 'Egia Kermanentzat Elkartea';
     unset($parts['tagline']);
     return $parts;
 });
