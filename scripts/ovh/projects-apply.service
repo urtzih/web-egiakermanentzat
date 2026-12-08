@@ -1,0 +1,14 @@
+[Unit]
+Description=Reconcile explicitly managed Saretu projects
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/projectctl apply
+TimeoutStartSec=480
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

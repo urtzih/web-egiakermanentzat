@@ -1,0 +1,144 @@
+name: web-egiakermanentzat
+services:
+  db:
+    image: mariadb:11.8
+    container_name: web-egiakermanentzat-db-staging
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${WP_DB_NAME}
+      MARIADB_USER: ${WP_DB_USER}
+      MARIADB_PASSWORD: ${WP_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${WP_DB_ROOT_PASSWORD}
+    command:
+    - --transaction-isolation=READ-COMMITTED
+    - --binlog-format=ROW
+    volumes:
+    - web_egiakermanentzat_db_data:/var/lib/mysql
+    healthcheck:
+      test:
+      - CMD
+      - healthcheck.sh
+      - --connect
+      - --innodb_initialized
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+    - database
+  wordpress:
+    image: wordpress:7.0.2-php8.4-apache
+    container_name: web-egiakermanentzat-staging
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+    - 127.0.0.1:18081:80
+    environment: &id001
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${WP_DB_NAME}
+      WORDPRESS_DB_USER: ${WP_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD}
+      WP_SITE_URL: ${WP_SITE_URL}
+      KERMANENTZAT_PUBLIC_URL: ${KERMANENTZAT_PUBLIC_URL}
+      WP_ENVIRONMENT_TYPE: staging
+      KERMANENTZAT_GA_MEASUREMENT_ID: ''
+      KERMANENTZAT_GA_APPROVED: 'false'
+      KERMANENTZAT_SENDER_APPROVED: 'false'
+      KERMANENTZAT_SUBSCRIPTION_PUBLIC: 'false'
+      KERMANENTZAT_SENDER_API_TOKEN: ''
+      WORDPRESS_CONFIG_EXTRA: 'define(''WP_ENVIRONMENT_TYPE'', ''staging'');
+
+        define(''KERMANENTZAT_SUBSCRIPTION_PUBLIC'', false);
+
+        define(''DISABLE_WP_CRON'', true);
+
+        define(''WP_HOME'', ''https://egiakermanentzat.staging.saretu.es'');
+
+        define(''WP_SITEURL'', ''https://egiakermanentzat.staging.saretu.es'');
+
+        if (isset($$_SERVER[''HTTP_X_FORWARDED_PROTO'']) && $$_SERVER[''HTTP_X_FORWARDED_PROTO'']
+        === ''https'') { $$_SERVER[''HTTPS''] = ''on''; }
+
+        define(''DISALLOW_FILE_EDIT'', true);
+
+        define(''AUTOMATIC_UPDATER_DISABLED'', true);
+
+        '
+    volumes: &id002
+    - web_egiakermanentzat_wordpress_data:/var/www/html
+    - ./repository/wp-content/themes/kermanentzat-prototype:/var/www/html/wp-content/themes/kermanentzat-prototype
+    - ./repository/wp-content/mu-plugins:/var/www/html/wp-content/mu-plugins
+    - ./repository/wp-content/plugins/kermanentzat-editorial:/var/www/html/wp-content/plugins/kermanentzat-editorial
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - curl -fsS http://localhost/wp-login.php >/dev/null || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    logging: &id003
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    networks:
+    - database
+    - proxy
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: egia-staging-proxy
+      traefik.http.routers.egia-staging.rule: Host(`egiakermanentzat.staging.saretu.es`)
+      traefik.http.routers.egia-staging.entrypoints: websecure
+      traefik.http.routers.egia-staging.tls.certresolver: letsencrypt
+      traefik.http.routers.egia-staging.middlewares: egia-staging-noindex
+      traefik.http.middlewares.egia-staging-noindex.headers.customresponseheaders.X-Robots-Tag: noindex,
+        nofollow, noarchive, nosnippet
+      traefik.http.services.egia-staging.loadbalancer.server.port: '80'
+  wpcli:
+    image: wordpress:cli-php8.4
+    user: '33:33'
+    depends_on:
+      db:
+        condition: service_healthy
+      wordpress:
+        condition: service_healthy
+    environment: *id001
+    volumes: *id002
+    profiles:
+    - tools
+    entrypoint:
+    - wp
+    networks:
+    - database
+  cron:
+    image: wordpress:cli-php8.4
+    init: true
+    stop_grace_period: 10s
+    container_name: web-egiakermanentzat-cron-staging
+    user: '33:33'
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      wordpress:
+        condition: service_healthy
+    environment: *id001
+    volumes: *id002
+    entrypoint:
+    - /bin/sh
+    - -c
+    command:
+    - trap 'exit 0' TERM INT; while true; do wp --url="$${KERMANENTZAT_PUBLIC_URL}" cron event run --due-now
+      --quiet || true; sleep 300 & wait $$!; done
+    logging: *id003
+    networks:
+    - database
+volumes:
+  web_egiakermanentzat_db_data: null
+  web_egiakermanentzat_wordpress_data: null
+networks:
+  database: {}
+  proxy:
+    external: true
+    name: egia-staging-proxy

@@ -38,9 +38,7 @@ $requiredKeys = @(
     'STAGING_COMPOSE_ENV_FILE',
     'STAGING_BRANCH',
     'STAGING_URL',
-    'STAGING_HEALTH_URL',
-    'STAGING_FRONT_USER',
-    'STAGING_FRONT_PASSWORD'
+    'STAGING_HEALTH_URL'
 )
 
 function Read-EnvFile {
@@ -84,11 +82,12 @@ function Invoke-RemoteScript {
 
     $Script = $Script -replace "`r`n", "`n"
     $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Script))
+    $remoteRunner = if ($Command -eq 'logs') { 'sudo -n bash -se' } else { 'sudo -n flock /srv/infrastructure/projects/egia-staging.lock bash -se' }
     & ssh `
         -o BatchMode=yes `
         -o ConnectTimeout=10 `
         -- $config.STAGING_SSH_HOST `
-        "printf '%s' '$payload' | base64 -d | bash -se"
+        "printf '%s' '$payload' | base64 -d | $remoteRunner"
 
     if ($LASTEXITCODE -ne 0) {
         throw "La operación remota terminó con código $LASTEXITCODE."
@@ -101,11 +100,10 @@ function Test-StagingPublicFrontend {
         [string]$Mode = 'basic'
     )
 
-    $token = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($config.STAGING_FRONT_USER + ':' + $config.STAGING_FRONT_PASSWORD))
-    $headers = @{ Authorization = 'Basic ' + $token }
+    $headers = @{}
     $routes = @('/', '/es/')
     if ($Mode -eq 'full') {
-        $routes += @('/kasuaren-laburpena/', '/es/resumen-del-caso/', '/berriak/', '/es/actualidad/', '/harpidetza/', '/es/suscripcion/')
+        $routes += @('/kasuaren-laburpena/', '/es/resumen-del-caso/', '/berriak/', '/es/actualidad/')
     }
 
     $caseResponse = $null
@@ -114,13 +112,13 @@ function Test-StagingPublicFrontend {
         try {
             $response = Invoke-WebRequest -UseBasicParsing -Uri $uri -Headers $headers -MaximumRedirection 5 -TimeoutSec 30
         } catch {
-            throw "El frontal protegido de staging no responde en $route`: $($_.Exception.Message)"
+            throw "El frontal público de staging no responde en $route`: $($_.Exception.Message)"
         }
         if ($response.StatusCode -ne 200) {
-            throw "El frontal protegido de staging devolvió HTTP $($response.StatusCode) en $route."
+            throw "El frontal público de staging devolvió HTTP $($response.StatusCode) en $route."
         }
         if ($response.Headers['Set-Cookie']) {
-            throw "El frontal protegido de staging envía Set-Cookie a una visita anónima en $route."
+            throw "El frontal público de staging envía Set-Cookie a una visita anónima en $route."
         }
         if ($route -eq '/kasuaren-laburpena/') {
             $caseResponse = $response
@@ -141,12 +139,11 @@ function Test-StagingPublicFrontend {
             foreach ($videoUrl in $videoUrls) {
                 $mediaUri = [Uri]::new([Uri]$config.STAGING_URL, $videoUrl)
                 $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, $mediaUri)
-                $request.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Basic', $token)
                 $request.Headers.Range = [System.Net.Http.Headers.RangeHeaderValue]::new(0, 1023)
                 try {
                     $mediaResponse = $mediaClient.SendAsync($request).GetAwaiter().GetResult()
                 } catch {
-                    throw "El vídeo protegido de staging no responde en $videoUrl`: $($_.Exception.Message)"
+                    throw "El vídeo público de staging no responde en $videoUrl`: $($_.Exception.Message)"
                 } finally {
                     $request.Dispose()
                 }
@@ -164,14 +161,14 @@ function Test-StagingPublicFrontend {
         }
     }
 
-    Write-Host "Frontal protegido verificado en $($config.STAGING_URL) ($Mode)."
+    Write-Host "Frontal público verificado en $($config.STAGING_URL) ($Mode)."
 }
 
 $config = Read-EnvFile -Path $envFile
 if (Test-Path -LiteralPath $sharedEnvFile -PathType Leaf) {
     $sharedConfig = Read-EnvFile -Path $sharedEnvFile
     foreach ($key in @('STAGING_URL', 'STAGING_FRONT_USER', 'STAGING_FRONT_PASSWORD')) {
-        if ($sharedConfig.ContainsKey($key) -and $sharedConfig[$key]) {
+        if (-not $config.ContainsKey($key) -and $sharedConfig.ContainsKey($key) -and $sharedConfig[$key]) {
             $config[$key] = $sharedConfig[$key]
         }
     }
@@ -194,6 +191,17 @@ foreach ($key in $requiredKeys) {
 }
 
 $expected = if ($ExpectedSha) { $ExpectedSha.ToLowerInvariant() } else { '' }
+if ($Command -eq 'status') {
+    & (Join-Path $PSScriptRoot 'projectctl.ps1') status
+    return
+}
+$enabledGuard = @'
+if ! projectctl require-enabled egia-staging; then
+  echo 'Staging está apagado. Ejecuta scripts/projectctl.ps1 on egia-staging.' >&2
+  exit 40
+fi
+'@
+if ($Command -eq 'logs') { $enabledGuard = '' }
 $remotePrelude = @'
 set -euo pipefail
 repo='__REPO__'
@@ -204,7 +212,10 @@ url='__URL__'
 health_url='__HEALTH_URL__'
 health_host='__HEALTH_HOST__'
 expected_sha='__EXPECTED_SHA__'
-backup_root='/opt/staging/backups/web-egiakermanentzat'
+backup_root='/srv/projects/web-egiakermanentzat/staging/backups'
+
+# This script shares projectctl's lock; never restart a disabled installation.
+__ENABLED_GUARD__
 
 test -d "$repo/.git" || { echo "No existe el repositorio: $repo" >&2; exit 20; }
 
@@ -250,7 +261,7 @@ verify_staging_frontend() {
   sender_enabled=$(wpcli eval 'echo \Kermanentzat\Editorial\subscription_is_configured() ? "yes" : "no";')
   routes='/ /es/'
   if [ "$mode" = 'full' ]; then
-    routes="$routes /kasuaren-laburpena/ /es/resumen-del-caso/ /berriak/ /es/actualidad/ /kronologia/ /es/cronologia/ /hemeroteka/ /es/hemeroteca/ /harpidetza/ /es/suscripcion/"
+    routes="$routes /kasuaren-laburpena/ /es/resumen-del-caso/ /berriak/ /es/actualidad/ /kronologia/ /es/cronologia/ /hemeroteka/ /es/hemeroteca/"
   fi
   for route in $routes; do
     headers=$(mktemp)
@@ -353,6 +364,7 @@ create_backup() {
 '@
 
 $replacements = @{
+    '__ENABLED_GUARD__' = $enabledGuard
     '__REPO__' = $config.STAGING_REPOSITORY_PATH
     '__COMPOSE__' = $config.STAGING_COMPOSE_FILE
     '__COMPOSE_ENV__' = $config.STAGING_COMPOSE_ENV_FILE

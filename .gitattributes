@@ -1,0 +1,3 @@
+scripts/ovh/*.sh text eol=lf
+scripts/ovh/*.py text eol=lf
+scripts/ovh/*.service text eol=lf

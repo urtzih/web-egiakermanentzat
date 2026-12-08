@@ -1,0 +1,63 @@
+name: ikasten
+services:
+  db:
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    volumes: [database:/var/lib/postgresql/data]
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+  migrate:
+    build: ./repository
+    image: ikasten:ovh-20261114
+    command: [npm, run, db:migrate]
+    environment: &environment
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Required}
+      BETTER_AUTH_URL: https://ikasten.saretu.es
+      PRIVATE_STORAGE_PATH: /app/data/private
+      TRUSTED_IP_HEADER: ""
+    networks: [database]
+    profiles: [tools]
+    restart: "no"
+    logging: *logging
+  app:
+    image: ikasten:ovh-20261114
+    environment: *environment
+    volumes: [private:/app/data/private]
+    networks: [database, proxy]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ikasten-production-proxy
+      traefik.http.routers.ikasten.rule: Host(`ikasten.saretu.es`)
+      traefik.http.routers.ikasten.entrypoints: websecure
+      traefik.http.routers.ikasten.tls.certresolver: letsencrypt
+      traefik.http.routers.ikasten.middlewares: ikasten-noindex
+      traefik.http.middlewares.ikasten-noindex.headers.customresponseheaders.X-Robots-Tag: noindex, nofollow, noarchive
+      traefik.http.services.ikasten.loadbalancer.server.port: "3000"
+networks:
+  database:
+  proxy:
+    external: true
+    name: ikasten-production-proxy
+volumes:
+  database:
+  private:

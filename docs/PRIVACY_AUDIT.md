@@ -1,5 +1,26 @@
 # Auditoría de privacidad
 
+## Staging OVH: revisión del 14-11-2026
+
+El nuevo staging es `egiakermanentzat.staging.saretu.es`, alojado en la VPS OVH
+`15.235.249.243` con Traefik y HTTPS. Frontal público sin Basic Auth; administración
+WordPress autenticada. Meta robots y X-Robots-Tag noindex, también en estáticos.
+Bases de datos, secretos y copias fuera del acceso público.
+
+Sender, suscripción pública y Analytics están desactivados; no se ha transferido
+el token Sender real. Registro opcional efectivo vacío, sin banner ni almacenamiento
+de consentimiento. La versión 3.3.0 no cambia: se modifica la configuración de este
+entorno, sin alterar adaptadores ni decisiones de consentimiento de producción.
+Las referencias históricas siguientes a Sender activo describen el staging anterior.
+
+Traefik registra solicitudes sin cabeceras y Docker rota los logs por tamaño.
+La retención temporal, ubicación contractual de la VPS, condiciones de encargado
+y posibles garantías de transferencias siguen pendientes de validación documental.
+No se deducen del nombre del servidor ni se afirma cumplimiento jurídico completo.
+
+Ambas bases se restauraron en bases temporales aisladas; cuentas, contenido y
+medios conservados. Operación y evidencias: `docs/OVH_OPERATIONS.md`.
+
 Fecha técnica: 2026-08-12. Alcance: tema `kermanentzat-prototype`, plugin editorial, MU-plugin, contenido sincronizado, suscripciones, sitemaps y navegación pública.
 
 ## Resultado ejecutivo

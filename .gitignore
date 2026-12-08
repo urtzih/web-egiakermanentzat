@@ -27,3 +27,4 @@ dist/*
 tmp/*
 output/
 docs/restricted/
+backups/ovh/
