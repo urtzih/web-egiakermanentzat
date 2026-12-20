@@ -4,6 +4,7 @@ defined('ABSPATH') || exit;
 
 require_once get_theme_file_path('inc/privacy.php');
 require_once get_theme_file_path('inc/case-reading.php');
+require_once get_theme_file_path('inc/december-editorial.php');
 
 function kermanentzat_setup(): void
 {

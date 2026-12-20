@@ -14,7 +14,7 @@ $groups = [
         [$inBasque ? 'Gertaera guztiak' : 'Ver todos los hechos', $factsUrl],
         [$inBasque ? 'Iritsiera' : 'Llegada', $factsUrl . '#iritsiera'],
         [$inBasque ? 'Itxaronaldia' : 'Espera', $factsUrl . '#itxaronaldia'],
-        [$inBasque ? 'Bilera' : 'Reunión', $factsUrl . '#bilera'],
+        [$inBasque ? 'Azken instrukzioak' : 'Últimas instrucciones', $factsUrl . '#bilera'],
         [$inBasque ? 'Erasoa' : 'Agresión', $factsUrl . '#erasoa'],
         [$inBasque ? 'Apostuaren zantzuak' : 'Indicios de una apuesta', $factsUrl . '#apustua'],
     ]],

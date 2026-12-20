@@ -187,6 +187,10 @@ function kermanentzat_case_reading_content(string $content): string
             if (!isset($topics[$key][$match[2]])) {
                 return $match[0];
             }
+            if (str_contains($match[0], '<p class="case-editorial-copy">')) {
+                $figures = array_filter($topics[$key][$match[2]], static fn (string $piece): bool => str_starts_with($piece, '<figure'));
+                return substr($match[0], 0, -strlen($match[3])) . implode('', $figures) . $match[3];
+            }
             return $match[1] . implode('', $topics[$key][$match[2]]) . $match[3];
         }, $content) ?? $content;
     if ($key === 'judicial') {
@@ -201,3 +205,21 @@ function kermanentzat_case_reading_content(string $content): string
     return $reading;
 }
 add_filter('the_content', 'kermanentzat_case_reading_content', 15);
+
+add_filter('the_content', static function (string $content): string {
+    if (!is_main_query() || !in_the_loop() || !in_array(kermanentzat_page_key(), ['case', 'facts'], true)) {
+        return $content;
+    }
+    $id = (int) get_option('kermanentzat_erasoa_video');
+    $url = $id && get_post_mime_type($id) === 'video/mp4' ? wp_get_attachment_url($id) : false;
+    if (!$url) {
+        return $content;
+    }
+    $url = wp_make_link_relative($url);
+    return preg_replace_callback(
+        '~(<figure\b[^>]*id="video-erasoa"[^>]*>.*?<video\b[^>]*>).*?(</video>)~s',
+        static fn (array $match): string => preg_replace('~\s+poster="[^"]*"~', '', $match[1])
+            . '<source src="' . esc_url($url) . '" type="video/mp4">' . $match[2],
+        $content
+    ) ?? $content;
+}, 19);
